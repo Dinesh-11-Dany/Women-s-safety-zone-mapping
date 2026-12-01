@@ -130,10 +130,13 @@ function clearAlert() {
 }
 
 function setPhase(phase) {
+  const mainContainer = document.querySelector("main.container");
+  if (mainContainer) mainContainer.classList.toggle("hidden", phase === 3);
+  document.body.classList.toggle("suite-active", phase === 3);
+
   phase1Card.classList.toggle("hidden", phase !== 1);
   phase2Card.classList.toggle("hidden", phase !== 2);
   dashboardCard.classList.toggle("hidden", phase !== 3);
-  document.querySelector(".container").classList.toggle("wide", phase === 3);
 
   [step1, step2, step3].forEach((el) => el.classList.remove("active", "done"));
   [line1, line2].forEach((el) => el.classList.remove("done"));
@@ -150,6 +153,12 @@ function setPhase(phase) {
     step2.classList.add("done");
     line2.classList.add("done");
     step3.classList.add("active", "done");
+
+    const avatarEl = document.getElementById("suite-avatar");
+    const originUrlEl = document.getElementById("suite-origin-url");
+    if (avatarEl && verifiedEmail) avatarEl.textContent = verifiedEmail[0].toUpperCase();
+    if (originUrlEl) originUrlEl.textContent = window.location.origin;
+
     initSafetyGoogleMap();
   }
 }
@@ -594,8 +603,8 @@ document.getElementById("phase2-form").addEventListener("submit", async (e) => {
   });
 });
 
-// Logout
-document.getElementById("logout-btn").addEventListener("click", () => {
+// Logout (both sidebar and topbar buttons)
+function performLogout() {
   phase1Token = null;
   verifiedEmail = "";
   selectedFileName = "";
@@ -605,23 +614,46 @@ document.getElementById("logout-btn").addEventListener("click", () => {
   filePreview.classList.add("hidden");
   clearAlert();
   setPhase(1);
-});
+}
+
+document.getElementById("logout-btn").addEventListener("click", performLogout);
+document.getElementById("topbar-logout-btn").addEventListener("click", performLogout);
 
 // ======================================================
-// Google Maps World View + Safety Zone Grid Cells
+// WSZM Urban Safety & Navigation Suite (Google Maps + Leaflet Fallback)
 // ======================================================
+let mapEngine = null; // "google" | "leaflet"
 let safetyMap = null;
-let gridRectangles = [];
+let leafletMap = null;
+let leafletTileLayer = null;
+let leafletSatLayer = null;
+let isSatellite = false;
+let gridLayers = [];
 let gridEnabled = true;
+let activeZoneFilter = "all"; // "all" | "safe" | "moderate" | "caution"
+let activeTimeMode = "auto"; // "auto" | "day" | "night"
 let userLocation = null;
 let userMarker = null;
 let directionsService = null;
 let directionsRenderer = null;
+let routePolyline = null;
 let gridInfoWindow = null;
+let suiteControlsWired = false;
+
+function showMapNotice(text) {
+  const notice = document.getElementById("map-notice");
+  const noticeText = document.getElementById("map-notice-text");
+  if (!notice || !noticeText) return;
+  noticeText.textContent = text;
+  notice.classList.remove("hidden");
+}
 
 function computeCellSafetyScore(latIdx, lngIdx) {
   const hash = Math.abs(Math.sin(latIdx * 12.9898 + lngIdx * 78.233) * 43758.5453);
-  return Math.floor((hash - Math.floor(hash)) * 101);
+  let score = Math.floor((hash - Math.floor(hash)) * 101);
+  if (activeTimeMode === "night") score = Math.max(0, score - 18);
+  if (activeTimeMode === "day") score = Math.min(100, score + 10);
+  return score;
 }
 
 function getGridStepForZoom(zoom) {
@@ -635,32 +667,55 @@ function getGridStepForZoom(zoom) {
 }
 
 function clearGridCells() {
-  for (const rect of gridRectangles) {
-    rect.setMap(null);
+  for (const item of gridLayers) {
+    if (mapEngine === "google") item.setMap(null);
+    else if (mapEngine === "leaflet" && leafletMap) leafletMap.removeLayer(item);
   }
-  gridRectangles = [];
+  gridLayers = [];
+}
+
+function classifyScore(score) {
+  if (score < 40) return { key: "caution", color: "#ef4444", label: "Caution Zone (Avoid After Dark)" };
+  if (score < 70) return { key: "moderate", color: "#f59e0b", label: "Moderate Lighting Zone" };
+  return { key: "safe", color: "#22c55e", label: "High Safety Zone" };
 }
 
 function renderSafetyGrid() {
   clearGridCells();
   const statusEl = document.getElementById("grid-status");
-  if (!safetyMap || !gridEnabled) {
-    statusEl.textContent = "Grid overlay hidden";
+  const badgeEl = document.getElementById("grid-count-badge");
+
+  if (!gridEnabled || (!safetyMap && !leafletMap)) {
+    if (statusEl) statusEl.textContent = "Grid overlay hidden";
+    if (badgeEl) badgeEl.textContent = "0";
     return;
   }
 
-  const bounds = safetyMap.getBounds();
-  if (!bounds) return;
+  let swLat, swLng, neLat, neLng, zoom;
+  if (mapEngine === "google" && safetyMap) {
+    const b = safetyMap.getBounds();
+    if (!b) return;
+    swLat = b.getSouthWest().lat();
+    swLng = b.getSouthWest().lng();
+    neLat = b.getNorthEast().lat();
+    neLng = b.getNorthEast().lng();
+    zoom = safetyMap.getZoom() || 4;
+  } else if (mapEngine === "leaflet" && leafletMap) {
+    const b = leafletMap.getBounds();
+    swLat = b.getSouthWest().lat;
+    swLng = b.getSouthWest().lng;
+    neLat = b.getNorthEast().lat;
+    neLng = b.getNorthEast().lng;
+    zoom = leafletMap.getZoom() || 4;
+  } else {
+    return;
+  }
 
-  const zoom = safetyMap.getZoom() || 4;
   const step = getGridStepForZoom(zoom);
-  const sw = bounds.getSouthWest();
-  const ne = bounds.getNorthEast();
-
-  const startLat = Math.floor(sw.lat() / step) * step;
-  const endLat = Math.ceil(ne.lat() / step) * step;
-  const startLng = Math.floor(sw.lng() / step) * step;
-  const endLng = Math.ceil(ne.lng() / step) * step;
+  const startLat = Math.floor(swLat / step) * step;
+  const endLat = Math.ceil(neLat / step) * step;
+  const startLng = Math.floor(swLng / step) * step;
+  const endLng = Math.ceil(neLng / step) * step;
 
   let count = 0;
   const maxCells = 80;
@@ -670,98 +725,290 @@ function renderSafetyGrid() {
       const latIdx = Math.round(lat / step);
       const lngIdx = Math.round(lng / step);
       const score = computeCellSafetyScore(latIdx, lngIdx);
+      const zone = classifyScore(score);
 
-      let color = "#22c55e";
-      let label = "High Safety Zone";
-      if (score < 40) {
-        color = "#ef4444";
-        label = "Caution Zone (Avoid After Dark)";
-      } else if (score < 70) {
-        color = "#f59e0b";
-        label = "Moderate Lighting Zone";
+      if (activeZoneFilter !== "all" && zone.key !== activeZoneFilter) continue;
+
+      const popupHtml = `<div style="color:#111;font-family:sans-serif;min-width:170px;">
+        <strong>Grid Cell #${latIdx}:${lngIdx}</strong><br/>
+        <span>Status: <b>${zone.label}</b></span><br/>
+        <span>Safety Score: <b>${score}/100</b></span><br/>
+        <small>Center: ${(lat + step / 2).toFixed(4)}, ${(lng + step / 2).toFixed(4)}</small>
+      </div>`;
+
+      if (mapEngine === "google") {
+        const rect = new google.maps.Rectangle({
+          strokeColor: zone.color,
+          strokeOpacity: 0.75,
+          strokeWeight: 1,
+          fillColor: zone.color,
+          fillOpacity: 0.22,
+          map: safetyMap,
+          bounds: { south: lat, north: Math.min(lat + step, 85), west: lng, east: lng + step },
+        });
+        rect.addListener("click", () => {
+          gridInfoWindow.setContent(popupHtml);
+          gridInfoWindow.setPosition({ lat: lat + step / 2, lng: lng + step / 2 });
+          gridInfoWindow.open(safetyMap);
+        });
+        gridLayers.push(rect);
+      } else if (mapEngine === "leaflet") {
+        const rect = L.rectangle(
+          [
+            [lat, lng],
+            [Math.min(lat + step, 85), lng + step],
+          ],
+          { color: zone.color, weight: 1, fillColor: zone.color, fillOpacity: 0.22 }
+        ).addTo(leafletMap);
+        rect.bindPopup(popupHtml);
+        gridLayers.push(rect);
       }
-
-      const rect = new google.maps.Rectangle({
-        strokeColor: color,
-        strokeOpacity: 0.7,
-        strokeWeight: 1,
-        fillColor: color,
-        fillOpacity: 0.22,
-        map: safetyMap,
-        bounds: {
-          south: lat,
-          north: Math.min(lat + step, 85),
-          west: lng,
-          east: lng + step,
-        },
-      });
-
-      rect.addListener("click", () => {
-        const centerLat = (lat + step / 2).toFixed(4);
-        const centerLng = (lng + step / 2).toFixed(4);
-        gridInfoWindow.setContent(
-          `<div style="color:#111;font-family:sans-serif;min-width:170px;">
-            <strong>Grid Cell #${latIdx}:${lngIdx}</strong><br/>
-            <span>Status: <b>${label}</b></span><br/>
-            <span>Safety Score: <b>${score}/100</b></span><br/>
-            <small>Center: ${centerLat}, ${centerLng}</small>
-          </div>`
-        );
-        gridInfoWindow.setPosition({ lat: lat + step / 2, lng: lng + step / 2 });
-        gridInfoWindow.open(safetyMap);
-      });
-
-      gridRectangles.push(rect);
       count++;
     }
   }
 
-  statusEl.textContent = `Showing ${count} safety grid cells (Zoom ${zoom})`;
+  if (statusEl) statusEl.textContent = `Showing ${count} safety grid cells (Zoom ${zoom})`;
+  if (badgeEl) badgeEl.textContent = String(count);
 }
 
 function centerOnUserLocation() {
-  if (!navigator.geolocation || !safetyMap) return;
+  if (!navigator.geolocation) return;
   navigator.geolocation.getCurrentPosition(
     (pos) => {
       userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-      safetyMap.setCenter(userLocation);
-      safetyMap.setZoom(14);
-
-      if (userMarker) userMarker.setMap(null);
-      userMarker = new google.maps.Marker({
-        position: userLocation,
-        map: safetyMap,
-        title: "Your Current Location",
-      });
+      if (mapEngine === "google" && safetyMap) {
+        safetyMap.setCenter(userLocation);
+        safetyMap.setZoom(14);
+        if (userMarker) userMarker.setMap(null);
+        userMarker = new google.maps.Marker({
+          position: userLocation,
+          map: safetyMap,
+          title: "Your Current Location",
+        });
+      } else if (mapEngine === "leaflet" && leafletMap) {
+        leafletMap.setView([userLocation.lat, userLocation.lng], 14);
+        if (userMarker) leafletMap.removeLayer(userMarker);
+        userMarker = L.marker([userLocation.lat, userLocation.lng]).addTo(leafletMap).bindPopup("Your Current Location");
+      }
     },
-    () => {
-      // Keep world view if geolocation permission is denied
-    }
+    () => {}
   );
 }
 
+function switchToLeafletFallback(reason) {
+  if (mapEngine === "leaflet" && leafletMap) return;
+  const mapEl = document.getElementById("google-map");
+  if (!mapEl || typeof L === "undefined") return;
+
+  clearGridCells();
+  safetyMap = null;
+  mapEngine = "leaflet";
+  mapEl.innerHTML = "";
+
+  leafletMap = L.map(mapEl, { zoomControl: false }).setView([20.5937, 78.9629], 4);
+  leafletTileLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: "&copy; OpenStreetMap",
+  }).addTo(leafletMap);
+
+  leafletSatLayer = L.tileLayer(
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    { maxZoom: 19, attribution: "&copy; Esri" }
+  );
+
+  leafletMap.on("moveend zoomend", renderSafetyGrid);
+  setTimeout(() => {
+    leafletMap.invalidateSize();
+    renderSafetyGrid();
+  }, 150);
+  centerOnUserLocation();
+
+  if (reason) showMapNotice(reason);
+}
+
+window.gm_authFailure = () => {
+  switchToLeafletFallback(
+    "Google Maps API key reported an authorization error; switched to interactive OpenStreetMap Safety Grid."
+  );
+};
+
+async function calculateSafeRoute() {
+  const destVal = document.getElementById("route-dest").value.trim();
+  const originEl = document.getElementById("route-origin");
+  const originVal = originEl ? originEl.value.trim() : "";
+
+  if (!destVal) {
+    return showMapNotice("Enter a destination in the search bar first.");
+  }
+
+  if (mapEngine === "google" && directionsService && directionsRenderer) {
+    const origin = originVal || userLocation || safetyMap.getCenter();
+    directionsService.route(
+      { origin, destination: destVal, travelMode: google.maps.TravelMode.WALKING },
+      (result, status) => {
+        if (status === "OK") {
+          directionsRenderer.setDirections(result);
+        } else {
+          showMapNotice(`Could not calculate route (${status}).`);
+        }
+      }
+    );
+    return;
+  }
+
+  if (mapEngine === "leaflet" && leafletMap) {
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(destVal)}`
+      );
+      const places = await res.json();
+      if (!places.length) return showMapNotice("Destination not found.");
+      const destLat = parseFloat(places[0].lat);
+      const destLng = parseFloat(places[0].lon);
+      const start = userLocation || { lat: leafletMap.getCenter().lat, lng: leafletMap.getCenter().lng };
+
+      if (routePolyline) leafletMap.removeLayer(routePolyline);
+      routePolyline = L.polyline(
+        [
+          [start.lat, start.lng],
+          [destLat, destLng],
+        ],
+        { color: "#14b8a6", weight: 5 }
+      ).addTo(leafletMap);
+      leafletMap.fitBounds(routePolyline.getBounds(), { padding: [40, 40] });
+    } catch {
+      showMapNotice("Unable to search destination right now.");
+    }
+  }
+}
+
+function wireSuiteControls() {
+  if (suiteControlsWired) return;
+  suiteControlsWired = true;
+
+  const sidebar = document.getElementById("suite-sidebar");
+  document.getElementById("mobile-menu-btn").addEventListener("click", () => {
+    sidebar.classList.toggle("open");
+  });
+
+  document.querySelectorAll(".suite-nav-item").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".suite-nav-item").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      sidebar.classList.remove("open");
+
+      const view = btn.dataset.view;
+      const drawer = document.getElementById("suite-drawer");
+      const title = document.getElementById("drawer-title");
+      if (view === "map") {
+        drawer.classList.add("hidden");
+      } else {
+        title.textContent = view === "route" ? "Route Safety Studio" : "Zone Safety Stats";
+        drawer.classList.remove("hidden");
+      }
+    });
+  });
+
+  document.getElementById("close-drawer-btn").addEventListener("click", () => {
+    document.getElementById("suite-drawer").classList.add("hidden");
+  });
+
+  document.querySelectorAll(".time-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".time-pill").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeTimeMode = btn.dataset.time;
+      renderSafetyGrid();
+    });
+  });
+
+  document.querySelectorAll(".zone-pill[data-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".zone-pill[data-filter]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeZoneFilter = btn.dataset.filter;
+      renderSafetyGrid();
+    });
+  });
+
+  document.getElementById("toggle-grid-btn").addEventListener("click", (e) => {
+    gridEnabled = !gridEnabled;
+    e.target.textContent = gridEnabled ? "Grid: ON" : "Grid: OFF";
+    renderSafetyGrid();
+  });
+
+  document.getElementById("my-location-btn").addEventListener("click", centerOnUserLocation);
+  document.getElementById("suite-my-loc-btn").addEventListener("click", centerOnUserLocation);
+
+  document.getElementById("zoom-in-btn").addEventListener("click", () => {
+    if (mapEngine === "google" && safetyMap) safetyMap.setZoom((safetyMap.getZoom() || 4) + 1);
+    else if (mapEngine === "leaflet" && leafletMap) leafletMap.zoomIn();
+  });
+
+  document.getElementById("zoom-out-btn").addEventListener("click", () => {
+    if (mapEngine === "google" && safetyMap) safetyMap.setZoom((safetyMap.getZoom() || 4) - 1);
+    else if (mapEngine === "leaflet" && leafletMap) leafletMap.zoomOut();
+  });
+
+  document.getElementById("layer-toggle-btn").addEventListener("click", () => {
+    isSatellite = !isSatellite;
+    if (mapEngine === "google" && safetyMap) {
+      safetyMap.setMapTypeId(isSatellite ? "hybrid" : "roadmap");
+    } else if (mapEngine === "leaflet" && leafletMap) {
+      if (isSatellite) {
+        leafletMap.removeLayer(leafletTileLayer);
+        leafletSatLayer.addTo(leafletMap);
+      } else {
+        leafletMap.removeLayer(leafletSatLayer);
+        leafletTileLayer.addTo(leafletMap);
+      }
+    }
+  });
+
+  document.getElementById("sos-btn").addEventListener("click", () => {
+    const coords = userLocation ? `${userLocation.lat.toFixed(5)}, ${userLocation.lng.toFixed(5)}` : "GPS pending";
+    showMapNotice(`SOS Emergency Alert Ready — Women's Helpline: 1091 / 112 (Location: ${coords})`);
+  });
+
+  document.getElementById("close-notice-btn").addEventListener("click", () => {
+    document.getElementById("map-notice").classList.add("hidden");
+  });
+
+  document.getElementById("find-route-btn").addEventListener("click", calculateSafeRoute);
+  document.getElementById("drawer-route-btn").addEventListener("click", calculateSafeRoute);
+}
+
 function initSafetyGoogleMap() {
+  wireSuiteControls();
   const mapEl = document.getElementById("google-map");
   if (!mapEl) return;
 
   if (typeof google === "undefined" || !google.maps) {
-    mapEl.innerHTML =
-      '<div style="padding:32px;text-align:center;color:#fca5a5;">Google Maps failed to load. Check your API key or internet connection.</div>';
+    switchToLeafletFallback("Google Maps script unavailable; using OpenStreetMap Safety Grid.");
     return;
   }
 
-  if (safetyMap) {
+  if (mapEngine === "leaflet" && leafletMap) {
+    setTimeout(() => {
+      leafletMap.invalidateSize();
+      renderSafetyGrid();
+    }, 150);
+    return;
+  }
+
+  if (mapEngine === "google" && safetyMap) {
     google.maps.event.trigger(safetyMap, "resize");
     renderSafetyGrid();
     return;
   }
 
+  mapEngine = "google";
   safetyMap = new google.maps.Map(mapEl, {
     center: { lat: 20.5937, lng: 78.9629 },
-    zoom: 3,
-    mapTypeControl: true,
-    streetViewControl: true,
-    fullscreenControl: true,
+    zoom: 4,
+    disableDefaultUI: true,
+    mapTypeControl: false,
+    streetViewControl: false,
   });
 
   gridInfoWindow = new google.maps.InfoWindow();
@@ -772,47 +1019,11 @@ function initSafetyGoogleMap() {
   });
 
   if (google.maps.places) {
-    new google.maps.places.Autocomplete(document.getElementById("route-origin"));
     new google.maps.places.Autocomplete(document.getElementById("route-dest"));
+    const originEl = document.getElementById("route-origin");
+    if (originEl) new google.maps.places.Autocomplete(originEl);
   }
 
   safetyMap.addListener("idle", renderSafetyGrid);
   centerOnUserLocation();
-
-  document.getElementById("my-location-btn").addEventListener("click", centerOnUserLocation);
-
-  document.getElementById("toggle-grid-btn").addEventListener("click", (e) => {
-    gridEnabled = !gridEnabled;
-    e.target.textContent = gridEnabled ? "Grid: ON" : "Grid: OFF";
-    renderSafetyGrid();
-  });
-
-  document.getElementById("find-route-btn").addEventListener("click", () => {
-    clearAlert();
-    const originVal = document.getElementById("route-origin").value.trim();
-    const destVal = document.getElementById("route-dest").value.trim();
-    if (!destVal) {
-      return showAlert("Please enter a destination to find a safe route.", "warning");
-    }
-
-    const origin = originVal || userLocation;
-    if (!origin) {
-      return showAlert("Enter a start location or allow My Location access.", "warning");
-    }
-
-    directionsService.route(
-      {
-        origin,
-        destination: destVal,
-        travelMode: google.maps.TravelMode.WALKING,
-      },
-      (result, status) => {
-        if (status === "OK") {
-          directionsRenderer.setDirections(result);
-        } else {
-          showAlert(`Could not calculate route (${status}). Try a more specific address.`, "warning");
-        }
-      }
-    );
-  });
 }

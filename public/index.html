@@ -10,7 +10,8 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="icons/favicon.png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <title>SafeRoute — Women's Safety Zone Mapping</title>
+  <title>WSZM — Urban Safety &amp; Navigation Suite</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 
@@ -229,41 +230,138 @@
         discarded immediately.
       </p>
     </section>
-
-    <!-- POST-LOGIN: Women's Safety Zone Google Map -->
-    <section id="dashboard-card" class="card hidden">
-      <div class="dashboard-top">
-        <div>
-          <span class="phase-tag success">Verified Female Access</span>
-          <h2 id="welcome-title">Welcome to SafeRoute</h2>
-          <p id="welcome-meta" class="subtitle-sm"></p>
-        </div>
-        <button type="button" class="btn btn-secondary btn-sm" id="logout-btn">Logout</button>
-      </div>
-
-      <div class="map-toolbar">
-        <input type="text" id="route-origin" placeholder="Start location (or leave blank for My Location)" />
-        <input type="text" id="route-dest" placeholder="Search destination anywhere in the world..." />
-        <div class="map-toolbar-actions">
-          <button type="button" class="btn btn-primary btn-sm" id="find-route-btn">Safe Route</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="my-location-btn">My Location</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="toggle-grid-btn">Grid: ON</button>
-        </div>
-      </div>
-
-      <div class="map-preview">
-        <div class="map-legend">
-          <span class="legend-item"><i class="dot safe"></i> High Safety Grid</span>
-          <span class="legend-item"><i class="dot moderate"></i> Moderate Grid</span>
-          <span class="legend-item"><i class="dot caution"></i> Caution Grid</span>
-          <span class="legend-status" id="grid-status">Pan or zoom anywhere to inspect safety grid cells</span>
-        </div>
-        <div id="google-map" class="google-map"></div>
-      </div>
-    </section>
   </main>
 
+  <!-- POST-LOGIN: WSZM Urban Safety & Navigation Suite (Full-Screen App Layout) -->
+  <section id="dashboard-card" class="suite-shell hidden">
+    <!-- Left Dark Sidebar -->
+    <aside class="suite-sidebar" id="suite-sidebar">
+      <div class="suite-brand">
+        <img src="icons/icon-192.png" alt="WSZM" class="suite-logo" />
+        <div>
+          <div class="suite-title-row">
+            <span class="suite-brand-name">WSZM</span>
+            <span class="suite-badge">SUITE</span>
+          </div>
+          <p class="suite-sub">URBAN SAFETY &amp; NAVIGATION</p>
+        </div>
+      </div>
+
+      <div class="suite-nav-label">WORKSPACE</div>
+      <nav class="suite-nav">
+        <button type="button" class="suite-nav-item active" data-view="map">
+          <span>&#128506; Live Safety Map</span>
+          <span class="nav-pill" id="grid-count-badge">0</span>
+        </button>
+        <button type="button" class="suite-nav-item" data-view="route">
+          <span>&#128739; Route Safety Studio</span>
+        </button>
+        <button type="button" class="suite-nav-item" data-view="analytics">
+          <span>&#128202; Zone Safety Stats</span>
+        </button>
+      </nav>
+
+      <div class="suite-sidebar-bottom">
+        <div class="suite-user-card">
+          <div class="suite-avatar" id="suite-avatar">W</div>
+          <div class="suite-user-info">
+            <strong id="welcome-title">Verified Female</strong>
+            <span id="welcome-meta">user@example.com</span>
+          </div>
+        </div>
+
+        <div class="suite-status-card">
+          <div class="status-online"><i class="status-dot"></i> WSZM Engine Online</div>
+          <div class="status-url" id="suite-origin-url"></div>
+          <div class="suite-sidebar-actions">
+            <button type="button" class="suite-btn-dark" id="suite-my-loc-btn">My Location</button>
+            <button type="button" class="suite-btn-dark" id="logout-btn">Sign Out</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="suite-main">
+      <!-- Top Bar -->
+      <header class="suite-topbar">
+        <div class="suite-topbar-left">
+          <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle menu">&#9776;</button>
+          <div>
+            <h2>Interactive Safety Grid Map</h2>
+            <p>Green / Yellow / Red safety grid cells &amp; safe route navigation</p>
+          </div>
+        </div>
+
+        <div class="suite-topbar-right">
+          <div class="time-pills" role="group" aria-label="Time of day safety mode">
+            <button type="button" class="time-pill active" data-time="auto">Auto</button>
+            <button type="button" class="time-pill" data-time="day">Day 2 PM</button>
+            <button type="button" class="time-pill" data-time="night">Night 11 PM</button>
+          </div>
+          <span class="topbar-chip" id="police-chip">Verified Female Only</span>
+          <button type="button" class="topbar-signout" id="topbar-logout-btn">Sign Out</button>
+        </div>
+      </header>
+
+      <!-- Map Canvas + Floating Controls -->
+      <div class="suite-map-wrap">
+        <div id="google-map" class="suite-map-canvas"></div>
+
+        <!-- Floating Search & Zone Filter Bar -->
+        <div class="floating-search-bar">
+          <div class="floating-search-box">
+            <input type="text" id="route-dest" placeholder="Search places, routes anywhere in the world..." />
+            <button type="button" id="find-route-btn" class="search-action-btn" title="Find Safe Route">&#128269;</button>
+          </div>
+          <div class="zone-filter-pills">
+            <button type="button" class="zone-pill active" data-filter="all">All Zones</button>
+            <button type="button" class="zone-pill" data-filter="safe">High Safety</button>
+            <button type="button" class="zone-pill" data-filter="moderate">Moderate</button>
+            <button type="button" class="zone-pill" data-filter="caution">Caution</button>
+            <button type="button" class="zone-pill" id="toggle-grid-btn">Grid: ON</button>
+          </div>
+        </div>
+
+        <!-- Route / Analytics Drawer (shown when clicking Route Studio or Stats) -->
+        <div id="suite-drawer" class="suite-drawer hidden">
+          <div class="drawer-header">
+            <h3 id="drawer-title">Route Safety Studio</h3>
+            <button type="button" id="close-drawer-btn" class="drawer-close">&times;</button>
+          </div>
+          <div id="drawer-body" class="drawer-body">
+            <div class="form-group">
+              <label for="route-origin">Start Location</label>
+              <input type="text" id="route-origin" placeholder="Leave blank to use My Location" />
+            </div>
+            <p class="hint" id="grid-status">Pan or zoom anywhere to inspect safety grid cells.</p>
+            <button type="button" class="btn btn-primary" id="drawer-route-btn">Calculate Safe Route</button>
+          </div>
+        </div>
+
+        <!-- Right Floating Map Controls (SOS, Locate, Zoom) -->
+        <div class="floating-right-controls">
+          <button type="button" class="ctrl-btn sos" id="sos-btn" title="Emergency SOS">SOS</button>
+          <button type="button" class="ctrl-btn" id="my-location-btn" title="My Location">&#8982;</button>
+          <button type="button" class="ctrl-btn" id="zoom-in-btn" title="Zoom In">+</button>
+          <button type="button" class="ctrl-btn" id="zoom-out-btn" title="Zoom Out">&minus;</button>
+        </div>
+
+        <!-- Bottom-Left Map Notice / Layer Toggle -->
+        <button type="button" class="layer-toggle-btn" id="layer-toggle-btn">
+          Map / Satellite
+        </button>
+
+        <div id="map-notice" class="map-notice hidden">
+          <span id="map-notice-text"></span>
+          <button type="button" id="close-notice-btn">&times;</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script
     src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDOiiZNk4fIjW8kMEsVpmrCSxe2NTp4D_0&libraries=places"></script>
   <script src="app.js"></script>
