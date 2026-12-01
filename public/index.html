@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>SafeRoute — Women's Safety Zone Mapping Login</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+
+  <main class="container">
+    <header class="brand-header">
+      <div class="brand-badge">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          <path d="M9 12l2 2 4-4" />
+        </svg>
+        <span>SafeRoute</span>
+      </div>
+      <h1>Women's Safety Zone Mapping</h1>
+      <p class="subtitle">Two-phase verified access to safe routes &amp; real-time safety zones</p>
+    </header>
+
+    <!-- Stepper -->
+    <nav class="stepper" aria-label="Login phases">
+      <div class="step active" id="step-indicator-1">
+        <span class="step-num">1</span>
+        <span class="step-label">Email Login</span>
+      </div>
+      <div class="step-line" id="step-line-1"></div>
+      <div class="step" id="step-indicator-2">
+        <span class="step-num">2</span>
+        <span class="step-label">Aadhaar (Female Only)</span>
+      </div>
+      <div class="step-line" id="step-line-2"></div>
+      <div class="step" id="step-indicator-3">
+        <span class="step-num">3</span>
+        <span class="step-label">Safety Map</span>
+      </div>
+    </nav>
+
+    <!-- Alert Banner -->
+    <div id="alert-box" class="alert hidden" role="alert"></div>
+
+    <!-- PHASE 1: Valid Email ID Login & Registration -->
+    <section id="phase1-card" class="card">
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" id="tab-login" role="tab" aria-selected="true">
+          Login
+        </button>
+        <button type="button" class="auth-tab" id="tab-register" role="tab" aria-selected="false">
+          Register
+        </button>
+      </div>
+
+      <!-- LOGIN PANEL -->
+      <div id="login-panel">
+        <div class="card-header">
+          <span class="phase-tag">Phase 1 of 2</span>
+          <h2>Sign in with Registered Email</h2>
+          <p>Only registered &amp; OTP-verified accounts can proceed to Aadhaar verification.</p>
+        </div>
+
+        <form id="phase1-form" novalidate>
+          <div class="form-group">
+            <label for="email">Registered Email Address</label>
+            <input
+              type="email"
+              id="email"
+              name="email"
+              placeholder="ananya@example.com"
+              autocomplete="email"
+              required
+            />
+            <small class="hint" id="email-hint">Must be a valid email format (e.g. name@domain.com)</small>
+          </div>
+
+          <div class="form-group">
+            <label for="password">Password</label>
+            <div class="password-wrap">
+              <input
+                type="password"
+                id="password"
+                name="password"
+                placeholder="Minimum 8 characters"
+                autocomplete="current-password"
+                required
+              />
+              <button type="button" id="toggle-password" class="icon-btn" aria-label="Show password">Show</button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary" id="phase1-submit">
+            Login &amp; Continue &rarr;
+          </button>
+        </form>
+
+        <p class="switch-auth-text">
+          New user?
+          <button type="button" class="link-btn" id="go-to-register">Register with Email OTP</button>
+        </p>
+      </div>
+
+      <!-- REGISTER PANEL -->
+      <div id="register-panel" class="hidden">
+        <div class="card-header">
+          <span class="phase-tag">New Account</span>
+          <h2>Register &amp; Verify Email OTP</h2>
+          <p>Create your account by verifying your email address with a 6-digit OTP.</p>
+        </div>
+
+        <form id="register-form" novalidate>
+          <div class="form-group">
+            <label for="reg-email">Email Address</label>
+            <input
+              type="email"
+              id="reg-email"
+              name="reg-email"
+              placeholder="yourname@example.com"
+              autocomplete="email"
+              required
+            />
+            <small class="hint" id="reg-email-hint">Must be a valid email format (e.g. name@domain.com)</small>
+          </div>
+
+          <div class="form-group">
+            <label for="reg-password">Create Password</label>
+            <div class="password-wrap">
+              <input
+                type="password"
+                id="reg-password"
+                name="reg-password"
+                placeholder="Minimum 8 characters"
+                autocomplete="new-password"
+                required
+              />
+              <button type="button" id="toggle-reg-password" class="icon-btn" aria-label="Show password">Show</button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary" id="send-otp-btn">
+            Send OTP to Email
+          </button>
+        </form>
+
+        <!-- OTP Verification Step (shown after Send OTP) -->
+        <form id="otp-verify-form" class="otp-section hidden" novalidate>
+          <div class="otp-info-box" id="otp-info-box"></div>
+          <div class="form-group">
+            <label for="otp-input">Enter 6-Digit OTP</label>
+            <input
+              type="text"
+              id="otp-input"
+              name="otp"
+              inputmode="numeric"
+              maxlength="6"
+              pattern="\d{6}"
+              placeholder="6-digit OTP (e.g. 482910)"
+              required
+            />
+            <small class="hint" id="otp-hint">Pattern: exactly 6 digits (0-9)</small>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-secondary" id="resend-otp-btn">Resend OTP</button>
+            <button type="submit" class="btn btn-primary" id="verify-otp-btn">Verify OTP &amp; Register</button>
+          </div>
+        </form>
+
+        <p class="switch-auth-text">
+          Already registered?
+          <button type="button" class="link-btn" id="go-to-login">Login here</button>
+        </p>
+      </div>
+    </section>
+
+    <!-- PHASE 2: Aadhaar Verification (Female Only) -->
+    <section id="phase2-card" class="card hidden">
+      <div class="card-header">
+        <div class="verified-pill" id="verified-email-pill"></div>
+        <span class="phase-tag">Phase 2 of 2</span>
+        <h2>Aadhaar Gender Verification</h2>
+        <p>
+          For women's safety, access is strictly restricted to <strong>Female</strong> users.
+          Scan your <strong>Aadhaar Secure QR Code</strong> with your camera or upload your Aadhaar card.
+        </p>
+      </div>
+
+      <!-- Live Camera Aadhaar QR Scanner -->
+      <div class="qr-scanner-box">
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" id="start-qr-scan-btn">
+            &#128247; Scan Aadhaar QR with Camera
+          </button>
+          <button type="button" class="btn btn-secondary hidden" id="stop-qr-scan-btn">
+            Stop Camera
+          </button>
+        </div>
+        <div id="qr-reader" class="qr-reader hidden"></div>
+        <small class="hint">
+          Align just the Aadhaar QR square inside the frame. Tilt slightly if laminated PVC reflects glare.
+        </small>
+      </div>
+
+      <!-- Demo Quick-Test Helper -->
+      <div class="demo-box">
+        <span class="demo-title">Prototype Quick Test:</span>
+        <div class="demo-actions">
+          <button type="button" class="btn-chip approve" id="demo-female-btn">
+            Fill Female Aadhaar (Approve)
+          </button>
+          <button type="button" class="btn-chip reject" id="demo-male-btn">
+            Fill Male Aadhaar (Reject)
+          </button>
+        </div>
+      </div>
+
+      <form id="phase2-form" novalidate>
+        <div class="form-group">
+          <label for="aadhaar">12-Digit Aadhaar Number (Optional if scanning/uploading QR)</label>
+          <input
+            type="text"
+            id="aadhaar"
+            name="aadhaar"
+            inputmode="numeric"
+            maxlength="14"
+            placeholder="XXXX XXXX XXXX"
+          />
+          <small class="hint" id="aadhaar-hint">Validated using official UIDAI Verhoeff checksum</small>
+        </div>
+
+        <div class="form-group">
+          <label for="aadhaar-file">Upload Aadhaar Card (Image / PDF / XML)</label>
+          <label class="upload-zone" id="upload-zone" for="aadhaar-file">
+            <input
+              type="file"
+              id="aadhaar-file"
+              accept="image/*,.pdf,.xml"
+              hidden
+            />
+            <div class="upload-content" id="upload-content">
+              <span class="upload-icon">&#128196;</span>
+              <span class="upload-text">Click or drag &amp; drop Aadhaar card here</span>
+              <span class="upload-sub">Supports JPG, PNG, PDF, or Offline e-KYC XML</span>
+            </div>
+          </label>
+          <div id="file-preview" class="file-preview hidden"></div>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-secondary" id="back-to-phase1">&larr; Back</button>
+          <button type="submit" class="btn btn-primary" id="phase2-submit">
+            Verify Aadhaar &amp; Enter Map
+          </button>
+        </div>
+      </form>
+
+      <p class="privacy-note">
+        Privacy: Only your Female eligibility flag is stored. Raw QR data, Aadhaar number, DOB, address, and photo are discarded immediately.
+      </p>
+    </section>
+
+    <!-- POST-LOGIN: Women's Safety Zone Map Preview -->
+    <section id="dashboard-card" class="card hidden">
+      <div class="dashboard-top">
+        <div>
+          <span class="phase-tag success">Verified Female Access</span>
+          <h2 id="welcome-title">Welcome to SafeRoute</h2>
+          <p id="welcome-meta" class="subtitle-sm"></p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="logout-btn">Logout</button>
+      </div>
+
+      <div class="map-preview">
+        <div class="map-legend">
+          <span class="legend-item"><i class="dot safe"></i> High Safety Zone</span>
+          <span class="legend-item"><i class="dot moderate"></i> Moderate Lighting</span>
+          <span class="legend-item"><i class="dot caution"></i> Avoid After Dark</span>
+        </div>
+        <div class="map-canvas-placeholder">
+          <div class="route-pin start">Start</div>
+          <div class="route-line"></div>
+          <div class="route-pin end">Safe Destination</div>
+          <p class="map-caption">
+            Authentication complete! Connect Leaflet / Google Maps / Mapbox here to render live women's safety zones and safest routes.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
