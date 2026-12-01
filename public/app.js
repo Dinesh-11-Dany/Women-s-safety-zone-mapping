@@ -826,9 +826,9 @@ function switchToLeafletFallback(reason) {
   if (reason) showMapNotice(reason);
 }
 
-window.gm_authFailure = () => {
+window.onGmAuthFailure = () => {
   switchToLeafletFallback(
-    "Google Maps API key reported an authorization error; switched to interactive OpenStreetMap Safety Grid."
+    "Google Maps API key reported an authorization error; switched to live OpenStreetMap Safety Grid."
   );
 };
 
@@ -983,8 +983,12 @@ function initSafetyGoogleMap() {
   const mapEl = document.getElementById("google-map");
   if (!mapEl) return;
 
-  if (typeof google === "undefined" || !google.maps) {
-    switchToLeafletFallback("Google Maps script unavailable; using OpenStreetMap Safety Grid.");
+  if (window.__gmAuthFailed || typeof google === "undefined" || !google.maps) {
+    switchToLeafletFallback(
+      window.__gmAuthFailed
+        ? "Google Maps API key reported an authorization error; using live OpenStreetMap Safety Grid."
+        : "Google Maps script unavailable; using live OpenStreetMap Safety Grid."
+    );
     return;
   }
 
@@ -1003,6 +1007,7 @@ function initSafetyGoogleMap() {
   }
 
   mapEngine = "google";
+  let googleTilesLoaded = false;
   safetyMap = new google.maps.Map(mapEl, {
     center: { lat: 20.5937, lng: 78.9629 },
     zoom: 4,
@@ -1024,6 +1029,18 @@ function initSafetyGoogleMap() {
     if (originEl) new google.maps.places.Autocomplete(originEl);
   }
 
+  safetyMap.addListener("tilesloaded", () => {
+    googleTilesLoaded = true;
+  });
   safetyMap.addListener("idle", renderSafetyGrid);
   centerOnUserLocation();
+
+  // If Google Maps tiles fail to load (e.g. key restriction/billing), auto-switch to Leaflet
+  setTimeout(() => {
+    if (mapEngine === "google" && (!googleTilesLoaded || window.__gmAuthFailed)) {
+      switchToLeafletFallback(
+        "Google Maps could not authorize tiles; switched to live OpenStreetMap Safety Grid."
+      );
+    }
+  }, 2500);
 }

@@ -360,6 +360,13 @@
     </div>
   </section>
 
+  <script>
+    window.__gmAuthFailed = false;
+    window.gm_authFailure = function () {
+      window.__gmAuthFailed = true;
+      if (typeof window.onGmAuthFailure === "function") window.onGmAuthFailure();
+    };
+  </script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script
