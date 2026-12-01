@@ -1,6 +1,11 @@
 {
   "version": 2,
   "outputDirectory": "public",
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "public/**"
+    }
+  },
   "rewrites": [
     { "source": "/register", "destination": "/api/index" },
     { "source": "/verify-otp", "destination": "/api/index" },
