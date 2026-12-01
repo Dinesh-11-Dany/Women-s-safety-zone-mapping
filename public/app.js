@@ -805,15 +805,39 @@ function switchToLeafletFallback(reason) {
   mapEngine = "leaflet";
   mapEl.innerHTML = "";
 
-  leafletMap = L.map(mapEl, { zoomControl: false }).setView([20.5937, 78.9629], 4);
+  leafletMap = L.map(mapEl, {
+    zoomControl: false,
+    minZoom: 3,
+    maxZoom: 19,
+    maxBounds: [
+      [-85, -180],
+      [85, 180],
+    ],
+    maxBoundsViscosity: 1.0,
+    worldCopyJump: false,
+  }).setView([20.5937, 78.9629], 5);
+
   leafletTileLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,
+    noWrap: true,
+    bounds: [
+      [-85, -180],
+      [85, 180],
+    ],
     attribution: "&copy; OpenStreetMap",
   }).addTo(leafletMap);
 
   leafletSatLayer = L.tileLayer(
     "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    { maxZoom: 19, attribution: "&copy; Esri" }
+    {
+      maxZoom: 19,
+      noWrap: true,
+      bounds: [
+        [-85, -180],
+        [85, 180],
+      ],
+      attribution: "&copy; Esri",
+    }
   );
 
   leafletMap.on("moveend zoomend", renderSafetyGrid);
@@ -1010,7 +1034,14 @@ function initSafetyGoogleMap() {
   let googleTilesLoaded = false;
   safetyMap = new google.maps.Map(mapEl, {
     center: { lat: 20.5937, lng: 78.9629 },
-    zoom: 4,
+    zoom: 5,
+    minZoom: 3,
+    maxZoom: 20,
+    gestureHandling: "greedy",
+    restriction: {
+      latLngBounds: { north: 85, south: -85, west: -180, east: 180 },
+      strictBounds: false,
+    },
     disableDefaultUI: true,
     mapTypeControl: false,
     streetViewControl: false,

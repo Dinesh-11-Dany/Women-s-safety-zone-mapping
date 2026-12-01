@@ -796,13 +796,14 @@ body.suite-active {
 
 .suite-shell {
   display: flex;
-  width: 100vw;
+  width: 100%;
   height: 100vh;
   height: 100dvh;
   background: #f1f5f9;
   color: #0f172a;
   position: relative;
   z-index: 10;
+  overflow: hidden;
 }
 
 .suite-sidebar {

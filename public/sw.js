@@ -1,4 +1,4 @@
-const CACHE_NAME = "saferoute-pwa-v4";
+const CACHE_NAME = "saferoute-pwa-v5";
 const APP_SHELL = [
   "/",
   "/index.html",
