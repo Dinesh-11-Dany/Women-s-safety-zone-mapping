@@ -1,11 +1,11 @@
 {
   "version": 2,
-  "functions": {
-    "api/index.js": {
-      "includeFiles": "public/**"
-    }
-  },
+  "outputDirectory": "public",
   "rewrites": [
-    { "source": "/(.*)", "destination": "/api/index" }
+    { "source": "/register", "destination": "/api/index" },
+    { "source": "/verify-otp", "destination": "/api/index" },
+    { "source": "/login", "destination": "/api/index" },
+    { "source": "/verify-qr-gender", "destination": "/api/index" },
+    { "source": "/api/(.*)", "destination": "/api/index" }
   ]
 }
