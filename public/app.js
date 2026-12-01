@@ -915,6 +915,41 @@ function wireSuiteControls() {
     sidebar.classList.toggle("open");
   });
 
+  document.getElementById("search-menu-btn").addEventListener("click", () => {
+    if (window.innerWidth <= 820) {
+      sidebar.classList.toggle("open");
+    } else {
+      sidebar.classList.toggle("collapsed");
+      setTimeout(() => {
+        if (mapEngine === "google" && safetyMap) google.maps.event.trigger(safetyMap, "resize");
+        else if (mapEngine === "leaflet" && leafletMap) leafletMap.invalidateSize();
+      }, 100);
+    }
+  });
+
+  document.getElementById("directions-btn").addEventListener("click", () => {
+    const drawer = document.getElementById("suite-drawer");
+    document.getElementById("drawer-title").textContent = "Route & Destination";
+    drawer.classList.toggle("hidden");
+    if (!drawer.classList.contains("hidden")) {
+      document.getElementById("route-origin").focus();
+    }
+  });
+
+  document.getElementById("collapse-search-btn").addEventListener("click", () => {
+    const box = document.getElementById("floating-search-box");
+    const chevron = document.getElementById("collapse-chevron");
+    const isCollapsed = box.classList.toggle("collapsed");
+    chevron.style.transform = isCollapsed ? "rotate(180deg)" : "";
+  });
+
+  document.getElementById("route-dest").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      calculateSafeRoute();
+    }
+  });
+
   document.querySelectorAll(".suite-nav-item").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".suite-nav-item").forEach((b) => b.classList.remove("active"));

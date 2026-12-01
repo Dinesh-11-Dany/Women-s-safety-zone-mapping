@@ -310,9 +310,33 @@
 
         <!-- Floating Search & Zone Filter Bar -->
         <div class="floating-search-bar">
-          <div class="floating-search-box">
-            <input type="text" id="route-dest" placeholder="Search places, routes anywhere in the world..." />
-            <button type="button" id="find-route-btn" class="search-action-btn" title="Find Safe Route">&#128269;</button>
+          <div class="floating-search-box" id="floating-search-box">
+            <button type="button" id="search-menu-btn" class="search-icon-btn" title="Toggle Sidebar" aria-label="Toggle Sidebar">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <line x1="4" y1="6" x2="20" y2="6" />
+                <line x1="4" y1="12" x2="20" y2="12" />
+                <line x1="4" y1="18" x2="20" y2="18" />
+              </svg>
+            </button>
+            <input type="text" id="route-dest" placeholder="Search places, routes..." />
+            <span class="search-divider" aria-hidden="true"></span>
+            <button type="button" id="find-route-btn" class="search-icon-btn blue" title="Search Location" aria-label="Search Location">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#1a73e8" stroke-width="2.3" stroke-linecap="round">
+                <circle cx="11" cy="11" r="7" />
+                <line x1="16.5" y1="16.5" x2="21" y2="21" />
+              </svg>
+            </button>
+            <button type="button" id="directions-btn" class="search-icon-btn" title="Directions &amp; Destination" aria-label="Directions and Destination">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <path d="M12 2L22 12L12 22L2 12Z" fill="#1a73e8" />
+                <path d="M9 14v-3a1 1 0 0 1 1-1h3.5V8l3 2.8-3 2.8V11.6H10.6V14H9z" fill="#ffffff" />
+              </svg>
+            </button>
+            <button type="button" id="collapse-search-btn" class="search-icon-btn" title="Collapse / Move Search Bar" aria-label="Collapse Search Bar">
+              <svg id="collapse-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </button>
           </div>
           <div class="zone-filter-pills">
             <button type="button" class="zone-pill active" data-filter="all">All Zones</button>
