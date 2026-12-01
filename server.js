@@ -740,12 +740,11 @@ if (require.main === module) {
   });
 }
 
-module.exports = {
-  app,
-  validateVerhoeff,
-  isValidEmail,
-  isValidOtpPattern,
-  detectGenderFromText,
-  extractNameFromAadhaarText,
-  parseAadhaarQrPayload,
-};
+app.validateVerhoeff = validateVerhoeff;
+app.isValidEmail = isValidEmail;
+app.isValidOtpPattern = isValidOtpPattern;
+app.detectGenderFromText = detectGenderFromText;
+app.extractNameFromAadhaarText = extractNameFromAadhaarText;
+app.parseAadhaarQrPayload = parseAadhaarQrPayload;
+
+module.exports = app;
