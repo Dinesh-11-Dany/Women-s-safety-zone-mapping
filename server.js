@@ -1,6 +1,6 @@
 const express = require("express");
 const nodemailer = require("nodemailer");
-const bcrypt = require("bcrypt");
+const bcrypt = require("bcryptjs");
 const crypto = require("crypto");
 const path = require("path");
 const os = require("os");
@@ -19,7 +19,6 @@ if (fs.existsSync(envPath)) {
 }
 const jsQR = require("jsqr");
 const { Jimp } = require("jimp");
-const Tesseract = require("tesseract.js");
 const { getUser, setUser, updateUser } = require("./firebase");
 
 const app = express();
@@ -456,25 +455,30 @@ async function analyzeAadhaarDocument({ documentName, documentDataUrl }) {
     };
   }
 
-  // 3. Built-in AI OCR (Tesseract.js) for Aadhaar card images
+  // 3. Built-in AI OCR (Tesseract.js, lazy-loaded for serverless compatibility)
   if (mimeType.startsWith("image/")) {
-    const firstPass = await Tesseract.recognize(buffer, "eng");
-    let gender = detectGenderFromText(firstPass.data.text);
-    let combinedText = firstPass.data.text;
+    try {
+      const Tesseract = require("tesseract.js");
+      const firstPass = await Tesseract.recognize(buffer, "eng");
+      let gender = detectGenderFromText(firstPass.data.text);
+      let combinedText = firstPass.data.text;
 
-    if (gender === "Unknown") {
-      const sparsePass = await Tesseract.recognize(buffer, "eng", {
-        tessedit_pageseg_mode: "11",
-      });
-      gender = detectGenderFromText(sparsePass.data.text);
-      combinedText += "\n" + sparsePass.data.text;
+      if (gender === "Unknown") {
+        const sparsePass = await Tesseract.recognize(buffer, "eng", {
+          tessedit_pageseg_mode: "11",
+        });
+        gender = detectGenderFromText(sparsePass.data.text);
+        combinedText += "\n" + sparsePass.data.text;
+      }
+
+      return {
+        gender,
+        name: extractNameFromAadhaarText(combinedText),
+        engine: "tesseract-ocr",
+      };
+    } catch (err) {
+      console.warn("[Tesseract OCR unavailable]", err.message);
     }
-
-    return {
-      gender,
-      name: extractNameFromAadhaarText(combinedText),
-      engine: "tesseract-ocr",
-    };
   }
 
   // 4. PDF text fallback
@@ -511,9 +515,9 @@ function parseAadhaarQrPayload(qrPayload) {
 
   // Format A: Legacy Aadhaar XML QR (<PrintLetterBarcodeData ... gender="F" ... />)
   if (raw.startsWith("<")) {
-    const genderMatch = raw.match(/\bgender\s*=\s*(?:["']([^"']+)["']|([^\s/>]+))/i);
+    const genderMatch = raw.match(/\bgender\s*=\s*["']([^"']+)["']/i);
     if (!genderMatch) throw new Error("Missing gender in XML QR");
-    const norm = normalizeQrGender(genderMatch[1] || genderMatch[2]);
+    const norm = normalizeQrGender(genderMatch[1]);
     return {
       format: "aadhaar-xml-qr",
       genderCode: norm.code,
