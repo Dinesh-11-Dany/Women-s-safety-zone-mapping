@@ -1,9 +1,7 @@
 {
   "version": 2,
-  "framework": null,
   "outputDirectory": "public",
   "rewrites": [
-    { "source": "/", "destination": "/index.html" },
     { "source": "/register", "destination": "/api/index" },
     { "source": "/verify-otp", "destination": "/api/index" },
     { "source": "/login", "destination": "/api/index" },

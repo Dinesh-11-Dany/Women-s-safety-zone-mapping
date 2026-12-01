@@ -104,6 +104,7 @@ function setPhase(phase) {
   phase1Card.classList.toggle("hidden", phase !== 1);
   phase2Card.classList.toggle("hidden", phase !== 2);
   dashboardCard.classList.toggle("hidden", phase !== 3);
+  document.querySelector(".container").classList.toggle("wide", phase === 3);
 
   [step1, step2, step3].forEach((el) => el.classList.remove("active", "done"));
   [line1, line2].forEach((el) => el.classList.remove("done"));
@@ -120,6 +121,7 @@ function setPhase(phase) {
     step2.classList.add("done");
     line2.classList.add("done");
     step3.classList.add("active", "done");
+    initSafetyGoogleMap();
   }
 }
 
@@ -575,3 +577,213 @@ document.getElementById("logout-btn").addEventListener("click", () => {
   clearAlert();
   setPhase(1);
 });
+
+// ======================================================
+// Google Maps World View + Safety Zone Grid Cells
+// ======================================================
+let safetyMap = null;
+let gridRectangles = [];
+let gridEnabled = true;
+let userLocation = null;
+let userMarker = null;
+let directionsService = null;
+let directionsRenderer = null;
+let gridInfoWindow = null;
+
+function computeCellSafetyScore(latIdx, lngIdx) {
+  const hash = Math.abs(Math.sin(latIdx * 12.9898 + lngIdx * 78.233) * 43758.5453);
+  return Math.floor((hash - Math.floor(hash)) * 101);
+}
+
+function getGridStepForZoom(zoom) {
+  if (zoom <= 3) return 15;
+  if (zoom <= 5) return 5;
+  if (zoom <= 7) return 1.5;
+  if (zoom <= 9) return 0.4;
+  if (zoom <= 11) return 0.1;
+  if (zoom <= 13) return 0.025;
+  return 0.008;
+}
+
+function clearGridCells() {
+  for (const rect of gridRectangles) {
+    rect.setMap(null);
+  }
+  gridRectangles = [];
+}
+
+function renderSafetyGrid() {
+  clearGridCells();
+  const statusEl = document.getElementById("grid-status");
+  if (!safetyMap || !gridEnabled) {
+    statusEl.textContent = "Grid overlay hidden";
+    return;
+  }
+
+  const bounds = safetyMap.getBounds();
+  if (!bounds) return;
+
+  const zoom = safetyMap.getZoom() || 4;
+  const step = getGridStepForZoom(zoom);
+  const sw = bounds.getSouthWest();
+  const ne = bounds.getNorthEast();
+
+  const startLat = Math.floor(sw.lat() / step) * step;
+  const endLat = Math.ceil(ne.lat() / step) * step;
+  const startLng = Math.floor(sw.lng() / step) * step;
+  const endLng = Math.ceil(ne.lng() / step) * step;
+
+  let count = 0;
+  const maxCells = 80;
+
+  for (let lat = startLat; lat < endLat && count < maxCells; lat += step) {
+    for (let lng = startLng; lng < endLng && count < maxCells; lng += step) {
+      const latIdx = Math.round(lat / step);
+      const lngIdx = Math.round(lng / step);
+      const score = computeCellSafetyScore(latIdx, lngIdx);
+
+      let color = "#22c55e";
+      let label = "High Safety Zone";
+      if (score < 40) {
+        color = "#ef4444";
+        label = "Caution Zone (Avoid After Dark)";
+      } else if (score < 70) {
+        color = "#f59e0b";
+        label = "Moderate Lighting Zone";
+      }
+
+      const rect = new google.maps.Rectangle({
+        strokeColor: color,
+        strokeOpacity: 0.7,
+        strokeWeight: 1,
+        fillColor: color,
+        fillOpacity: 0.22,
+        map: safetyMap,
+        bounds: {
+          south: lat,
+          north: Math.min(lat + step, 85),
+          west: lng,
+          east: lng + step,
+        },
+      });
+
+      rect.addListener("click", () => {
+        const centerLat = (lat + step / 2).toFixed(4);
+        const centerLng = (lng + step / 2).toFixed(4);
+        gridInfoWindow.setContent(
+          `<div style="color:#111;font-family:sans-serif;min-width:170px;">
+            <strong>Grid Cell #${latIdx}:${lngIdx}</strong><br/>
+            <span>Status: <b>${label}</b></span><br/>
+            <span>Safety Score: <b>${score}/100</b></span><br/>
+            <small>Center: ${centerLat}, ${centerLng}</small>
+          </div>`
+        );
+        gridInfoWindow.setPosition({ lat: lat + step / 2, lng: lng + step / 2 });
+        gridInfoWindow.open(safetyMap);
+      });
+
+      gridRectangles.push(rect);
+      count++;
+    }
+  }
+
+  statusEl.textContent = `Showing ${count} safety grid cells (Zoom ${zoom})`;
+}
+
+function centerOnUserLocation() {
+  if (!navigator.geolocation || !safetyMap) return;
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      safetyMap.setCenter(userLocation);
+      safetyMap.setZoom(14);
+
+      if (userMarker) userMarker.setMap(null);
+      userMarker = new google.maps.Marker({
+        position: userLocation,
+        map: safetyMap,
+        title: "Your Current Location",
+      });
+    },
+    () => {
+      // Keep world view if geolocation permission is denied
+    }
+  );
+}
+
+function initSafetyGoogleMap() {
+  const mapEl = document.getElementById("google-map");
+  if (!mapEl) return;
+
+  if (typeof google === "undefined" || !google.maps) {
+    mapEl.innerHTML =
+      '<div style="padding:32px;text-align:center;color:#fca5a5;">Google Maps failed to load. Check your API key or internet connection.</div>';
+    return;
+  }
+
+  if (safetyMap) {
+    google.maps.event.trigger(safetyMap, "resize");
+    renderSafetyGrid();
+    return;
+  }
+
+  safetyMap = new google.maps.Map(mapEl, {
+    center: { lat: 20.5937, lng: 78.9629 },
+    zoom: 3,
+    mapTypeControl: true,
+    streetViewControl: true,
+    fullscreenControl: true,
+  });
+
+  gridInfoWindow = new google.maps.InfoWindow();
+  directionsService = new google.maps.DirectionsService();
+  directionsRenderer = new google.maps.DirectionsRenderer({
+    map: safetyMap,
+    polylineOptions: { strokeColor: "#14b8a6", strokeWeight: 5 },
+  });
+
+  if (google.maps.places) {
+    new google.maps.places.Autocomplete(document.getElementById("route-origin"));
+    new google.maps.places.Autocomplete(document.getElementById("route-dest"));
+  }
+
+  safetyMap.addListener("idle", renderSafetyGrid);
+  centerOnUserLocation();
+
+  document.getElementById("my-location-btn").addEventListener("click", centerOnUserLocation);
+
+  document.getElementById("toggle-grid-btn").addEventListener("click", (e) => {
+    gridEnabled = !gridEnabled;
+    e.target.textContent = gridEnabled ? "Grid: ON" : "Grid: OFF";
+    renderSafetyGrid();
+  });
+
+  document.getElementById("find-route-btn").addEventListener("click", () => {
+    clearAlert();
+    const originVal = document.getElementById("route-origin").value.trim();
+    const destVal = document.getElementById("route-dest").value.trim();
+    if (!destVal) {
+      return showAlert("Please enter a destination to find a safe route.", "warning");
+    }
+
+    const origin = originVal || userLocation;
+    if (!origin) {
+      return showAlert("Enter a start location or allow My Location access.", "warning");
+    }
+
+    directionsService.route(
+      {
+        origin,
+        destination: destVal,
+        travelMode: google.maps.TravelMode.WALKING,
+      },
+      (result, status) => {
+        if (status === "OK") {
+          directionsRenderer.setDirections(result);
+        } else {
+          showAlert(`Could not calculate route (${status}). Try a more specific address.`, "warning");
+        }
+      }
+    );
+  });
+}

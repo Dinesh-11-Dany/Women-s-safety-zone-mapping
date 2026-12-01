@@ -655,6 +655,30 @@ select:focus {
   line-height: 1.45;
 }
 
+.map-toolbar {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.map-toolbar-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.legend-status {
+  margin-left: auto;
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.google-map {
+  width: 100%;
+  height: 460px;
+  background: #141024;
+}
+
 .hidden {
   display: none !important;
 }
@@ -663,6 +687,11 @@ select:focus {
 @media (min-width: 768px) {
   .container {
     max-width: 560px;
+    transition: max-width 0.25s ease;
+  }
+
+  .container.wide {
+    max-width: 960px;
   }
 }
 
@@ -731,6 +760,15 @@ select:focus {
   }
 
   .dashboard-top .btn-sm {
+    width: 100%;
+  }
+
+  .google-map {
+    height: 360px;
+  }
+
+  .legend-status {
+    margin-left: 0;
     width: 100%;
   }
 }

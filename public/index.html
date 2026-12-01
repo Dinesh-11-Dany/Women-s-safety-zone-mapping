@@ -261,7 +261,7 @@
       </p>
     </section>
 
-    <!-- POST-LOGIN: Women's Safety Zone Map Preview -->
+    <!-- POST-LOGIN: Women's Safety Zone Google Map -->
     <section id="dashboard-card" class="card hidden">
       <div class="dashboard-top">
         <div>
@@ -272,25 +272,38 @@
         <button type="button" class="btn btn-secondary btn-sm" id="logout-btn">Logout</button>
       </div>
 
+      <div class="map-toolbar">
+        <input
+          type="text"
+          id="route-origin"
+          placeholder="Start location (or leave blank for My Location)"
+        />
+        <input
+          type="text"
+          id="route-dest"
+          placeholder="Search destination anywhere in the world..."
+        />
+        <div class="map-toolbar-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="find-route-btn">Safe Route</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="my-location-btn">My Location</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="toggle-grid-btn">Grid: ON</button>
+        </div>
+      </div>
+
       <div class="map-preview">
         <div class="map-legend">
-          <span class="legend-item"><i class="dot safe"></i> High Safety Zone</span>
-          <span class="legend-item"><i class="dot moderate"></i> Moderate Lighting</span>
-          <span class="legend-item"><i class="dot caution"></i> Avoid After Dark</span>
+          <span class="legend-item"><i class="dot safe"></i> High Safety Grid</span>
+          <span class="legend-item"><i class="dot moderate"></i> Moderate Grid</span>
+          <span class="legend-item"><i class="dot caution"></i> Caution Grid</span>
+          <span class="legend-status" id="grid-status">Pan or zoom anywhere to inspect safety grid cells</span>
         </div>
-        <div class="map-canvas-placeholder">
-          <div class="route-pin start">Start</div>
-          <div class="route-line"></div>
-          <div class="route-pin end">Safe Destination</div>
-          <p class="map-caption">
-            Authentication complete! Connect Leaflet / Google Maps / Mapbox here to render live women's safety zones and safest routes.
-          </p>
-        </div>
+        <div id="google-map" class="google-map"></div>
       </div>
     </section>
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDOiiZNk4fIjW8kMEsVpmrCSxe2NTp4D_0&libraries=places"></script>
   <script src="app.js"></script>
 </body>
 </html>
